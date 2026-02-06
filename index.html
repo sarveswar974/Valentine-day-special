@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="A playful valentine prompt — click Yes to celebrate!">
+    <title>Be My Valentine?</title>
+    <style>
+        :root{ --bg:#fce4ec; --accent:#ff2d55; --muted:#757575 }
+
+        html,body{height:100%}
+        body {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            background-color: var(--bg);
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        main.card-wrapper{padding:1rem;width:100%;display:flex;justify-content:center}
+
+        .card {
+            background: white;
+            padding: 2.25rem;
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.08);
+            text-align: center;
+            max-width: 420px;
+            width: 100%;
+        }
+
+        .cat-icon {font-size:48px;margin-bottom:10px;line-height:1}
+
+        h1 {color:#333;font-size:1.25rem;margin:0 0 1.25rem 0}
+
+        .buttons{display:flex;justify-content:center;gap:20px;position:relative;min-height:50px}
+
+        button{padding:10px 22px;font-size:1rem;border-radius:25px;border:none;cursor:pointer;transition:transform 0.18s ease,box-shadow 0.18s ease}
+
+        #yesBtn{background-color:var(--accent);color:white;font-weight:700;box-shadow:0 6px 18px rgba(255,45,85,0.18)}
+
+        /* No button will be positioned by JS so we allow it to float above everything */
+        #noBtn{background-color:#f4f4f4;color:var(--muted);position:fixed;left:55%}
+
+        /* Confetti pieces */
+        .confetti{position:fixed;pointer-events:none;z-index:9999;width:10px;height:10px;border-radius:2px;opacity:0.95;animation: fall 1500ms linear forwards}
+        @keyframes fall{to{transform: translateY(110vh) rotate(360deg);opacity:0.85}}
+
+        @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+        @media (max-width:420px){.card{padding:1.25rem}h1{font-size:1.1rem}}
+    </style>
+</head>
+<body>
+
+    <main class="card-wrapper">
+        <section class="card" role="main" aria-labelledby="prompt">
+            <div class="cat-icon" aria-hidden="true">🐱💝</div>
+            <h1 id="prompt">Drakhsa Pandi, will you be my valentine?</h1>
+
+            <div class="buttons">
+                <button id="yesBtn" aria-label="Yes, I will be your valentine">Yes</button>
+                <button id="noBtn" aria-label="No, I will not" tabindex="0">No</button>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        const noBtn = document.getElementById('noBtn');
+        const yesBtn = document.getElementById('yesBtn');
+        const card = document.querySelector('.card');
+
+        // Utility: clamp a value
+        const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+        // Move the No button to a random location, avoiding going off-screen
+        const moveButton = () => {
+            const padding = 12; // keep buttons away from edges
+            const btnRect = noBtn.getBoundingClientRect();
+            const yesRect = yesBtn.getBoundingClientRect();
+
+            const maxX = window.innerWidth - btnRect.width - padding;
+            const maxY = window.innerHeight - btnRect.height - padding;
+
+            let attempt = 0;
+            let x, y;
+            do {
+                x = Math.random() * maxX + padding;
+                y = Math.random() * maxY + padding;
+                attempt++;
+                // If it overlaps the yes button, retry a few times
+            } while (rectsOverlap({left:x,top:y,width:btnRect.width,height:btnRect.height}, yesRect) && attempt < 10);
+
+            // Apply position
+            noBtn.style.left = x + 'px';
+            noBtn.style.top = y + 'px';
+            noBtn.style.position = 'fixed';
+        };
+
+        // Simple rectangle overlap check
+        const rectsOverlap = (r1, r2) => {
+            return !(r1.left + r1.width < r2.left || r1.left > r2.left + r2.width || r1.top + r1.height < r2.top || r1.top > r2.top + r2.height);
+        }
+
+        // If user focuses (keyboard) or hovers/touches the No button, move it
+        const handleApproach = (e) => {
+            // Respect reduced-motion
+            if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+            moveButton();
+        };
+
+        noBtn.addEventListener('mouseover', handleApproach);
+        noBtn.addEventListener('focus', handleApproach);
+        noBtn.addEventListener('touchstart', (e) => { e.preventDefault(); handleApproach(); });
+
+        // Allow a playful fallback: after several clicks (or attempts), let it be clickable
+        let escapeCount = 0;
+        noBtn.addEventListener('click', (e) => {
+            escapeCount++;
+            if (escapeCount > 4) {
+                noBtn.style.transform = 'scale(0.98)';
+                noBtn.disabled = true;
+                showMessage("Oh, that's okay — maybe next time ❤️");
+            } else {
+                moveButton();
+            }
+        });
+
+        // Show a small message in the card
+        function showMessage(msg){
+            card.innerHTML = `
+                <div class="cat-icon">🙂</div>
+                <h1>${msg}</h1>
+            `;
+        }
+
+        // Celebrate: replace card and trigger confetti
+        function celebrate(){
+            card.innerHTML = `
+                <div class="cat-icon">🎉🥰</div>
+                <h1>Yay! See you on the 14th! ❤️</h1>
+                <h2 style="font-weight:400;margin-top:8px;color:#666">I love you, darling.</h2>
+            `;
+            launchConfetti();
+        }
+
+        // Confetti generator (lightweight)
+        function launchConfetti(){
+            const colors = ['#ff2d55','#ffb3c6','#ffd766','#9be7ff','#b8ffb0'];
+            const count = 40;
+            for(let i=0;i<count;i++){
+                const el = document.createElement('div');
+                el.className = 'confetti';
+                el.style.left = Math.random()*100 + 'vw';
+                el.style.background = colors[Math.floor(Math.random()*colors.length)];
+                el.style.transform = `rotate(${Math.random()*360}deg)`;
+                el.style.width = (6 + Math.random()*10) + 'px';
+                el.style.height = (6 + Math.random()*10) + 'px';
+                el.style.animationDuration = (1000 + Math.random()*1000) + 'ms';
+                document.body.appendChild(el);
+                // remove after animation
+                setTimeout(()=> el.remove(), 2200);
+            }
+        }
+
+        // Small accessibility: pressing Enter on Yes triggers celebrate
+        yesBtn.addEventListener('keydown', (e)=>{ if(e.key === 'Enter' || e.key === ' ') { e.preventDefault(); celebrate(); } });
+        yesBtn.addEventListener('click', celebrate);
+
+        // Initial placement for noBtn so it doesn't start on top of the card
+        window.addEventListener('load', () => {
+            setTimeout(moveButton, 150);
+        });
+
+        // Keep position sensible when resizing
+        window.addEventListener('resize', () => { moveButton(); });
+    </script>
+</body>
+</html>
